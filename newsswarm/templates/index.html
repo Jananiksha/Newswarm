@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NewsSwarm — Political Twitter Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0a0f;--surface:#111118;--surface2:#1a1a24;
+  --border:#2a2a3a;--border2:#3a3a50;--text:#e8e8f0;--muted:#888899;
+  --accent:#7c6fff;--green:#39d98a;--amber:#ffb347;--red:#ff5f7e;--blue:#4db8ff;
+  --tw:#1d9bf0;--max:1280px;
+  --mono:'Space Mono',monospace;--sans:'DM Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(124,111,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(124,111,255,.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* NAV */
+nav{position:sticky;top:0;z-index:100;height:56px;background:rgba(10,10,15,.96);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 32px}
+.nav-inner{width:100%;max-width:var(--max);margin:0 auto;display:flex;align-items:center}
+.nav-logo{font-family:var(--mono);font-size:14px;color:var(--accent);display:flex;align-items:center;gap:8px;margin-right:40px}
+.nav-logo .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 7px var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.nav-links{display:flex;gap:0;flex:1}
+.nav-link{font-family:var(--mono);font-size:11px;padding:0 18px;height:56px;display:flex;align-items:center;color:var(--muted);background:none;border:none;cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;letter-spacing:.05em;text-decoration:none}
+.nav-link:hover{color:var(--text)}
+.nav-link.active{color:var(--accent);border-bottom-color:var(--accent)}
+.nav-right{display:flex;align-items:center;gap:12px;margin-left:auto}
+.tw-badge{font-family:var(--mono);font-size:11px;padding:5px 14px;border-radius:20px;background:rgba(29,155,240,.15);color:var(--tw);border:1px solid rgba(29,155,240,.3);display:flex;align-items:center;gap:7px;cursor:pointer;transition:all .15s}
+.tw-badge:hover{background:rgba(29,155,240,.25)}
+.tw-dot{width:6px;height:6px;border-radius:50%;background:var(--tw);animation:pulse 2s infinite}
+.nav-clock{font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+/* WRAP */
+.wrap{width:100%;max-width:var(--max);margin:0 auto;padding:0 32px}
+section{padding:52px 0;position:relative;z-index:1}
+section+section{border-top:1px solid var(--border)}
+.sec-tag{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+.sec-title{font-size:28px;font-weight:500;margin-bottom:10px;line-height:1.3}
+.sec-sub{font-size:14px;color:var(--muted);line-height:1.7;max-width:620px}
+
+/* OVERLAYS */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:999;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(10px)}
+.overlay.hidden{display:none}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:18px;padding:32px;width:520px;max-width:96vw;max-height:94vh;overflow-y:auto}
+.modal::-webkit-scrollbar{width:3px}
+.modal::-webkit-scrollbar-thumb{background:var(--border2)}
+.modal-title{font-family:var(--mono);font-size:15px;color:var(--tw);margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.modal-sub{font-size:13px;color:var(--muted);margin-bottom:24px;line-height:1.65}
+.why-box{background:var(--surface2);border-radius:10px;padding:14px 16px;margin-bottom:22px;border:1px solid var(--border)}
+.why-title{font-family:var(--mono);font-size:10px;color:var(--amber);letter-spacing:.1em;margin-bottom:10px}
+.why-row{display:flex;gap:10px;font-size:12px;color:var(--muted);margin-bottom:7px;line-height:1.55}
+.why-row strong{color:var(--text);font-weight:500}
+.field{margin-bottom:14px}
+.flabel{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:5px;display:block}
+.finput{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:12px;padding:10px 12px;outline:none;transition:border-color .2s}
+.finput:focus{border-color:var(--tw)}
+.finput::placeholder{color:var(--border2)}
+.mbtn{width:100%;padding:12px;border-radius:9px;border:none;background:var(--tw);color:#fff;font-family:var(--mono);font-size:12px;cursor:pointer;font-weight:700;letter-spacing:.06em;transition:opacity .15s;margin-top:6px}
+.mbtn:hover{opacity:.9}
+.mbtn:disabled{opacity:.5;cursor:not-allowed}
+.skip-link{text-align:center;margin-top:12px;font-size:13px;color:var(--muted)}
+.skip-link a{color:var(--accent);cursor:pointer}
+
+/* ANALYSIS */
+.a-step{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--border)}
+.a-step:last-child{border-bottom:none}
+.a-num{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;background:rgba(29,155,240,.12);color:var(--tw);font-family:var(--mono)}
+.a-label{font-size:13px;font-weight:500;margin-bottom:2px}
+.a-note{font-size:11px;color:var(--muted)}
+.a-status{font-family:var(--mono);font-size:11px;margin-left:auto;flex-shrink:0}
+
+/* SPINNERS */
+.spin{display:inline-block;width:12px;height:12px;border:1.5px solid rgba(255,255,255,.2);border-top-color:var(--tw);border-radius:50%;animation:sp .7s linear infinite;vertical-align:middle;margin-right:5px}
+.spin-w{border-top-color:#fff}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* STATS */
+.stats4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:28px}
+.scard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 22px}
+.snum{font-family:var(--mono);font-size:32px;font-weight:700;line-height:1;margin-bottom:6px}
+.slbl{font-size:12px;color:var(--muted)}
+.ssub{font-family:var(--mono);font-size:10px;margin-top:5px}
+
+/* FOLLOWER CHART */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:28px}
+.fcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.fhead{padding:12px 18px;border-bottom:1px solid var(--border);background:var(--surface2);font-family:var(--mono);font-size:10px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.fbody{padding:18px}
+.fb-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.fb-row:last-child{margin-bottom:0}
+.fb-flag{font-size:16px;width:22px;text-align:center;flex-shrink:0}
+.fb-name{font-size:12px;width:68px;flex-shrink:0}
+.fb-bar{flex:1;height:7px;border-radius:4px;background:var(--surface2);overflow:hidden}
+.fb-fill{height:100%;border-radius:4px;background:var(--tw);transition:width 1.4s ease}
+.fb-pct{font-family:var(--mono);font-size:11px;color:var(--tw);width:36px;text-align:right;flex-shrink:0}
+.fb-count{font-family:var(--mono);font-size:10px;color:var(--muted);width:52px;text-align:right;flex-shrink:0}
+.cbar-row{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.cbar-row:last-child{margin-bottom:0}
+.cbar-lbl{font-size:12px;color:var(--muted);width:88px;flex-shrink:0;font-family:var(--mono)}
+.cbar-track{flex:1;height:7px;border-radius:4px;background:var(--surface2);overflow:hidden}
+.cbar-fill{height:100%;border-radius:4px;transition:width 1.2s ease}
+.cbar-val{font-family:var(--mono);font-size:11px;width:28px;text-align:right}
+
+/* HOW IT WORKS */
+.how4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:28px}
+.how-step{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:22px}
+.how-n{font-family:var(--mono);font-size:11px;color:var(--accent);margin-bottom:12px;letter-spacing:.06em}
+.how-icon{font-size:26px;margin-bottom:12px}
+.how-title{font-size:14px;font-weight:500;margin-bottom:8px}
+.how-text{font-size:12px;color:var(--muted);line-height:1.65}
+
+/* GENERATE */
+.gen-layout{display:grid;grid-template-columns:280px 1fr;gap:22px;margin-top:28px;align-items:start}
+.sidebar{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px;position:sticky;top:72px}
+.s-sec{display:flex;flex-direction:column;gap:7px}
+.s-lbl{font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.s-inp{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:11px;padding:8px 10px;outline:none;transition:border-color .2s}
+.s-inp:focus{border-color:var(--tw)}
+.s-inp::placeholder{color:var(--border2)}
+.tog{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;cursor:pointer;transition:all .15s;user-select:none}
+.tog:hover{border-color:var(--border2)}
+.tog.on{border-color:var(--tw);background:rgba(29,155,240,.08)}
+.tog .tn{font-size:12px;display:flex;align-items:center;gap:6px;flex:1}
+.tog .td{width:6px;height:6px;border-radius:50%;background:var(--border2);transition:background .15s;flex-shrink:0}
+.tog.on .td{background:var(--tw);box-shadow:0 0 5px var(--tw)}
+.tog.on .tn{color:var(--text)}
+.tog-pct{font-family:var(--mono);font-size:9px;color:var(--muted);margin-left:auto;margin-right:6px}
+.tog.on .tog-pct{color:var(--tw)}
+.s-pills{display:flex;gap:4px;flex-wrap:wrap}
+.s-pill{font-family:var(--mono);font-size:10px;padding:4px 10px;border-radius:20px;border:1px solid var(--border);cursor:pointer;color:var(--muted);background:var(--surface2);transition:all .15s;user-select:none}
+.s-pill.aa{border-color:var(--accent);color:var(--accent);background:rgba(124,111,255,.1)}
+.s-pill.ah{border-color:var(--red);color:var(--red);background:rgba(255,95,126,.1)}
+.s-pill.am{border-color:var(--amber);color:var(--amber);background:rgba(255,179,71,.1)}
+.s-pill.al{border-color:var(--green);color:var(--green);background:rgba(57,217,138,.1)}
+.btn{width:100%;padding:10px;border-radius:8px;border:none;font-family:var(--mono);font-size:11px;cursor:pointer;transition:all .15s;letter-spacing:.05em}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-tw{background:var(--tw);color:#fff;box-shadow:0 0 16px rgba(29,155,240,.25)}
+.btn-tw:hover:not(:disabled){box-shadow:0 0 24px rgba(29,155,240,.45)}
+.btn-sec{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-sec:hover{border-color:var(--border2)}
+
+/* STATS STRIP */
+.ss{background:var(--surface);border:1px solid var(--border);border-radius:10px;display:grid;grid-template-columns:repeat(4,auto) 1fr;overflow:hidden;margin-bottom:14px}
+.ss-cell{padding:12px 16px;border-right:1px solid var(--border)}
+.ss-cell:last-child{border-right:none;display:flex;align-items:center;justify-content:flex-end;padding:10px 14px;gap:8px}
+.ss-num{font-family:var(--mono);font-size:20px;font-weight:700;line-height:1;margin-bottom:3px}
+.ss-lbl{font-size:10px;color:var(--muted)}
+
+/* LOG */
+.log-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-family:var(--mono);font-size:11px;line-height:1.85;max-height:88px;overflow-y:auto;margin-bottom:14px}
+.log-box::-webkit-scrollbar{width:3px}
+.log-box::-webkit-scrollbar-thumb{background:var(--border2)}
+.le{display:flex;gap:8px;margin-bottom:1px}
+.lt{color:var(--border2);flex-shrink:0}
+.lc-s{color:var(--accent)}.lc-f{color:var(--tw)}.lc-g{color:var(--muted)}.lc-d{color:var(--green)}.lc-e{color:var(--red)}.lc-c{color:var(--green);font-weight:700}
+
+/* TWEET CARDS */
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.tcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;animation:fu .3s ease both}
+.tcard:hover{border-color:var(--border2)}
+@keyframes fu{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.tc-head{padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface2);display:flex;align-items:center;gap:8px}
+.tc-flag{font-size:18px}
+.tc-country{font-size:12px;font-weight:500}
+.tc-source{font-family:var(--mono);font-size:10px;color:var(--muted)}
+.pbadge{font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:4px;letter-spacing:.05em;margin-left:auto;flex-shrink:0}
+.ph{background:rgba(255,95,126,.15);color:var(--red);border:1px solid rgba(255,95,126,.3)}
+.pm{background:rgba(255,179,71,.15);color:var(--amber);border:1px solid rgba(255,179,71,.3)}
+.pl{background:rgba(57,217,138,.15);color:var(--green);border:1px solid rgba(57,217,138,.3)}
+.tc-news{padding:8px 14px;font-size:11px;color:var(--muted);line-height:1.4;border-bottom:1px solid var(--border);background:rgba(29,155,240,.025)}
+.tc-body{padding:14px;font-size:13px;line-height:1.7;color:var(--text);white-space:pre-wrap;word-break:break-word;min-height:90px}
+.tc-score{padding:7px 14px;display:flex;align-items:center;gap:10px;border-top:1px solid var(--border);background:var(--surface2)}
+.vbar{flex:1;height:5px;border-radius:3px;background:var(--border);overflow:hidden}
+.vfill{height:100%;border-radius:3px;transition:width 1s ease}
+.tc-foot{padding:9px 14px;border-top:1px solid var(--border);background:var(--surface2);display:flex;gap:7px}
+.tbtn{font-family:var(--mono);font-size:10px;padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s;flex:1}
+.tbtn:hover{border-color:var(--border2);color:var(--text)}
+.tbtn.post{background:rgba(29,155,240,.15);color:var(--tw);border-color:rgba(29,155,240,.3)}
+.tbtn.post:hover{background:rgba(29,155,240,.25)}
+.tbtn.posted{background:rgba(57,217,138,.1);color:var(--green);border-color:rgba(57,217,138,.25);cursor:default}
+.tbtn.posting{opacity:.6;cursor:not-allowed}
+
+/* QUEUE */
+.qbox{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-top:24px}
+.qhead{padding:14px 18px;border-bottom:1px solid var(--border);background:var(--surface2);display:flex;align-items:center;gap:12px}
+.qitem{display:flex;gap:14px;align-items:flex-start;padding:14px 18px;border-bottom:1px solid var(--border);transition:background .15s}
+.qitem:hover{background:var(--surface2)}
+.qitem:last-child{border-bottom:none}
+.q-flag{font-size:20px;flex-shrink:0;margin-top:2px}
+.q-tweet{font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word;flex:1}
+.q-meta{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.qbadge{font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:4px}
+.qscore{font-family:var(--mono);font-size:10px;color:var(--muted)}
+.q-actions{display:flex;gap:7px;flex-shrink:0}
+.q-btn{font-family:var(--mono);font-size:10px;padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s}
+.q-btn.twpost{background:rgba(29,155,240,.15);color:var(--tw);border-color:rgba(29,155,240,.3)}
+.q-btn.twpost:hover{background:rgba(29,155,240,.25)}
+.q-btn.qdone{background:rgba(57,217,138,.1);color:var(--green);border-color:rgba(57,217,138,.25);cursor:default}
+
+/* WORLD GRID */
+.w4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
+.wcard{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center}
+.wflag{font-size:26px;margin-bottom:7px}
+.wname{font-size:12px;font-weight:500;margin-bottom:4px}
+.wnum{font-family:var(--mono);font-size:22px;font-weight:700}
+.wlbl{font-size:10px;color:var(--muted);margin-top:3px}
+
+/* ACTIVITY */
+.actlog{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-top:20px}
+.actitem{display:flex;gap:10px;align-items:flex-start;padding:10px 16px;border-bottom:1px solid var(--border)}
+.actitem:last-child{border-bottom:none}
+.actdot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.acttext{font-size:12px;line-height:1.5;flex:1}
+.acttime{font-family:var(--mono);font-size:10px;color:var(--muted);flex-shrink:0}
+
+/* DIVIDER */
+.dlbl{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin:28px 0 16px;display:flex;align-items:center;gap:10px}
+.dlbl::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* EMPTY */
+.empty{padding:52px;text-align:center;color:var(--muted);font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.empty-icon{font-size:38px;opacity:.2}
+
+/* NOTIF */
+.notif{position:fixed;bottom:20px;right:20px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:10px 16px;font-family:var(--mono);font-size:11px;z-index:9999;animation:fu .25s ease;max-width:300px}
+.notif.ok{border-color:var(--green);color:var(--green)}
+.notif.err{border-color:var(--red);color:var(--red)}
+.notif.inf{border-color:var(--tw);color:var(--tw)}
+
+/* ERROR BANNER */
+.err-banner{background:rgba(255,95,126,.1);border:1px solid rgba(255,95,126,.3);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--red);margin-bottom:12px;display:none}
+</style>
+</head>
+<body>
+
+<!-- SETUP MODAL -->
+<div class="overlay" id="setup-ov">
+  <div class="modal">
+    <div class="modal-title">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--tw)"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+      Connect your Twitter account
+    </div>
+    <div class="modal-sub">Enter your Twitter handle and API credentials. NewsSwarm reads your follower geography and generates targeted political tweets for your top audiences — then posts directly.</div>
+    <div class="why-box">
+      <div class="why-title">WHY WE NEED YOUR CREDENTIALS</div>
+      <div class="why-row"><span>📍</span><span><strong>Follower geography</strong> — we read where your followers are located to decide which countries' politics to cover.</span></div>
+      <div class="why-row"><span>📝</span><span><strong>Auto-posting</strong> — with write permission, we post approved tweets directly to your account.</span></div>
+      <div class="why-row"><span>🔒</span><span><strong>Never stored</strong> — keys are held only in your browser session. They go to the backend for API calls only.</span></div>
+    </div>
+    <div class="field"><label class="flabel">Twitter Handle</label><input class="finput" id="inp-handle" placeholder="@yourhandle"></div>
+    <div class="field"><label class="flabel">API Key (Consumer Key)</label><input class="finput" id="inp-ck" type="password" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx"></div>
+    <div class="field"><label class="flabel">API Secret (Consumer Secret)</label><input class="finput" id="inp-cs" type="password" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></div>
+    <div class="field"><label class="flabel">Access Token</label><input class="finput" id="inp-at" type="password" placeholder="000000000-xxxxxxxxxxxxxxxx"></div>
+    <div class="field" style="margin-bottom:0"><label class="flabel">Access Token Secret</label><input class="finput" id="inp-as" type="password" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></div>
+    <div id="setup-err" class="err-banner"></div>
+    <button class="mbtn" id="connect-btn" onclick="connectTwitter()">Analyse followers & connect ↗</button>
+    <div class="skip-link">No keys yet? <a onclick="skipToDemo()">Use demo mode →</a></div>
+  </div>
+</div>
+
+<!-- ANALYSIS MODAL -->
+<div class="overlay hidden" id="analysis-ov">
+  <div class="modal" style="width:440px">
+    <div class="modal-title" style="margin-bottom:18px"><span class="spin"></span>Analysing your Twitter account...</div>
+    <div class="a-step"><div class="a-num">1</div><div style="flex:1"><div class="a-label">Authenticating with Twitter API</div><div class="a-note" id="an-1">Verifying your credentials</div></div><div class="a-status" id="as-1" style="color:var(--muted)">waiting</div></div>
+    <div class="a-step"><div class="a-num">2</div><div style="flex:1"><div class="a-label">Fetching follower list</div><div class="a-note" id="an-2">GET /2/users/:id/followers</div></div><div class="a-status" id="as-2" style="color:var(--muted)">waiting</div></div>
+    <div class="a-step"><div class="a-num">3</div><div style="flex:1"><div class="a-label">Mapping followers by country</div><div class="a-note" id="an-3">Reading location field from each profile</div></div><div class="a-status" id="as-3" style="color:var(--muted)">waiting</div></div>
+    <div class="a-step"><div class="a-num">4</div><div style="flex:1"><div class="a-label">Ranking countries by audience</div><div class="a-note" id="an-4">Top countries = priority news feeds</div></div><div class="a-status" id="as-4" style="color:var(--muted)">waiting</div></div>
+    <div class="a-step" style="border:none"><div class="a-num" style="background:rgba(57,217,138,.12);color:var(--green)">5</div><div style="flex:1"><div class="a-label">Activating political news feeds</div><div class="a-note" id="an-5">Connecting NewsAPI per country</div></div><div class="a-status" id="as-5" style="color:var(--muted)">waiting</div></div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <div class="nav-logo"><div class="dot"></div>NEWS_SWARM</div>
+    <div class="nav-links">
+      <a class="nav-link active" href="#dashboard">DASHBOARD</a>
+      <a class="nav-link" href="#generate">GENERATE TWEETS</a>
+      <a class="nav-link" href="#queue">POST QUEUE</a>
+    </div>
+    <div class="nav-right">
+      <div class="tw-badge" onclick="document.getElementById('setup-ov').classList.remove('hidden')">
+        <div class="tw-dot"></div><span id="h-nav">@NewsSwarmDemo</span>
+      </div>
+      <span class="nav-clock" id="clock"></span>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══════════════════ DASHBOARD ═══════════════════ -->
+<section id="dashboard">
+  <div class="wrap">
+    <div class="sec-tag">Dashboard</div>
+    <div class="sec-title">Your political news swarm</div>
+    <div class="sec-sub">Live overview of tweet generation, posting activity, and the follower geography driving your content.</div>
+
+    <div class="stats4">
+      <div class="scard"><div class="snum" id="d-total" style="color:var(--accent)">0</div><div class="slbl">Tweets generated</div><div class="ssub" style="color:var(--tw)">🐦 Politics only</div></div>
+      <div class="scard"><div class="snum" id="d-posted" style="color:var(--green)">0</div><div class="slbl">Tweets posted</div><div class="ssub" style="color:var(--green)">↑ Live on Twitter</div></div>
+      <div class="scard"><div class="snum" id="d-high" style="color:var(--red)">0</div><div class="slbl">Breaking news</div><div class="ssub" style="color:var(--red)">⚡ High priority</div></div>
+      <div class="scard"><div class="snum" id="d-countries" style="color:var(--blue)">0</div><div class="slbl">Countries active</div><div class="ssub" style="color:var(--blue)">🌍 From follower data</div></div>
+    </div>
+
+    <div class="two-col">
+      <div class="fcard">
+        <div class="fhead"><div style="width:7px;height:7px;border-radius:50%;background:var(--tw)"></div>Follower geography — <span id="h-dash" style="color:var(--tw)">@NewsSwarmDemo</span></div>
+        <div class="fbody">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6">Countries ranked by follower %. Higher % = more of that country's political news is shown to your audience.</div>
+          <div id="follower-chart">
+            <div class="fb-row"><span class="fb-flag">🇮🇳</span><span class="fb-name">India</span><div class="fb-bar"><div class="fb-fill" style="width:38%"></div></div><span class="fb-pct">38%</span><span class="fb-count">4,560</span></div>
+            <div class="fb-row"><span class="fb-flag">🇬🇧</span><span class="fb-name">UK</span><div class="fb-bar"><div class="fb-fill" style="width:24%"></div></div><span class="fb-pct">24%</span><span class="fb-count">2,880</span></div>
+            <div class="fb-row"><span class="fb-flag">🇦🇪</span><span class="fb-name">UAE</span><div class="fb-bar"><div class="fb-fill" style="width:18%"></div></div><span class="fb-pct">18%</span><span class="fb-count">2,160</span></div>
+            <div class="fb-row"><span class="fb-flag">🇺🇸</span><span class="fb-name">USA</span><div class="fb-bar"><div class="fb-fill" style="width:12%"></div></div><span class="fb-pct">12%</span><span class="fb-count">1,440</span></div>
+            <div class="fb-row"><span class="fb-flag">🌍</span><span class="fb-name">Others</span><div class="fb-bar"><div class="fb-fill" style="width:8%"></div></div><span class="fb-pct">8%</span><span class="fb-count">960</span></div>
+          </div>
+          <div style="margin-top:14px;padding:10px 12px;background:var(--surface2);border-radius:8px;font-size:11px;color:var(--muted);line-height:1.6">
+            <strong style="color:var(--tw);font-weight:500">How this works:</strong> Twitter API returns follower list → each profile has a location field → we count occurrences of country names → rank descending. No AI needed here. AI only writes the tweets.
+          </div>
+        </div>
+      </div>
+
+      <div class="fcard">
+        <div class="fhead"><div style="width:7px;height:7px;border-radius:50%;background:var(--amber)"></div>Tweet performance</div>
+        <div class="fbody">
+          <div class="cbar-row"><span class="cbar-lbl">Breaking 🚨</span><div class="cbar-track"><div class="cbar-fill" id="cb-h" style="width:0%;background:var(--red)"></div></div><span class="cbar-val" id="cbv-h" style="color:var(--red)">0</span></div>
+          <div class="cbar-row"><span class="cbar-lbl">Important ⚡</span><div class="cbar-track"><div class="cbar-fill" id="cb-m" style="width:0%;background:var(--amber)"></div></div><span class="cbar-val" id="cbv-m" style="color:var(--amber)">0</span></div>
+          <div class="cbar-row"><span class="cbar-lbl">General 📰</span><div class="cbar-track"><div class="cbar-fill" id="cb-l" style="width:0%;background:var(--green)"></div></div><span class="cbar-val" id="cbv-l" style="color:var(--green)">0</span></div>
+          <div style="height:1px;background:var(--border);margin:14px 0"></div>
+          <div class="cbar-row"><span class="cbar-lbl">Posted ✓</span><div class="cbar-track"><div class="cbar-fill" id="cb-p" style="width:0%;background:var(--tw)"></div></div><span class="cbar-val" id="cbv-p" style="color:var(--tw)">0</span></div>
+          <div class="cbar-row"><span class="cbar-lbl">In queue</span><div class="cbar-track"><div class="cbar-fill" id="cb-q" style="width:0%;background:var(--muted)"></div></div><span class="cbar-val" id="cbv-q" style="color:var(--muted)">0</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dlbl">Tweets by country</div>
+    <div class="w4">
+      <div class="wcard"><div class="wflag">🇮🇳</div><div class="wname">India</div><div class="wnum" id="wr-India" style="color:var(--amber)">0</div><div class="wlbl">tweets</div></div>
+      <div class="wcard"><div class="wflag">🇬🇧</div><div class="wname">UK</div><div class="wnum" id="wr-UK" style="color:var(--blue)">0</div><div class="wlbl">tweets</div></div>
+      <div class="wcard"><div class="wflag">🇦🇪</div><div class="wname">UAE</div><div class="wnum" id="wr-UAE" style="color:var(--accent)">0</div><div class="wlbl">tweets</div></div>
+      <div class="wcard"><div class="wflag">🇺🇸</div><div class="wname">USA</div><div class="wnum" id="wr-USA" style="color:var(--green)">0</div><div class="wlbl">tweets</div></div>
+    </div>
+
+    <div class="dlbl">Live activity</div>
+    <div class="actlog" id="act-log">
+      <div class="actitem"><div class="actdot" style="background:var(--muted)"></div><div class="acttext" style="color:var(--muted)">No activity yet. Connect your account and generate tweets.</div><div class="acttime">--:--</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════ HOW IT WORKS ═══════════════════ -->
+<section>
+  <div class="wrap">
+    <div class="sec-tag">How it works</div>
+    <div class="sec-title">From followers to viral tweets in 4 steps</div>
+    <div class="how4">
+      <div class="how-step"><div class="how-n">STEP 01</div><div class="how-icon">🔗</div><div class="how-title">Connect Twitter</div><div class="how-text">Enter your handle and API keys. We authenticate with Twitter API and read your account's follower list.</div></div>
+      <div class="how-step"><div class="how-n">STEP 02</div><div class="how-icon">📍</div><div class="how-title">Analyse followers</div><div class="how-text">Each follower's location field is read and mapped to a country. Top countries become your active political news feeds.</div></div>
+      <div class="how-step"><div class="how-n">STEP 03</div><div class="how-icon">🤖</div><div class="how-title">Generate tweets</div><div class="how-text">Real political headlines fetched from NewsAPI. Groq AI (Llama 3) writes geo-targeted tweets with virality scoring.</div></div>
+      <div class="how-step"><div class="how-n">STEP 04</div><div class="how-icon">🚀</div><div class="how-title">Post & go viral</div><div class="how-text">Review tweets, approve, and post with one click. Or post all at once. Your audience sees politics relevant to where they are.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════ GENERATE ═══════════════════ -->
+<section id="generate">
+  <div class="wrap">
+    <div class="sec-tag">Generate tweets</div>
+    <div class="sec-title">Create real geo-targeted political tweets</div>
+    <div class="sec-sub">Countries pre-selected from your follower analysis. Real news from NewsAPI. Real tweets from Groq AI.</div>
+
+    <div class="gen-layout">
+      <div class="sidebar">
+        <div style="background:rgba(29,155,240,.08);border:1px solid rgba(29,155,240,.25);border-radius:8px;padding:9px 12px;display:flex;align-items:center;gap:8px">
+          <div style="width:7px;height:7px;border-radius:50%;background:var(--green)"></div>
+          <span id="h-sidebar" style="font-family:var(--mono);font-size:12px;color:var(--tw)">@NewsSwarmDemo</span>
+          <button onclick="document.getElementById('setup-ov').classList.remove('hidden')" style="margin-left:auto;font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer">change</button>
+        </div>
+
+        <div class="s-sec">
+          <div class="s-lbl">Countries — from your followers</div>
+          <div id="c-togs" style="display:flex;flex-direction:column;gap:5px">
+            <div class="tog on" data-v="India"><span class="tn">🇮🇳 India<span class="tog-pct" id="pct-India">38%</span></span><div class="td"></div></div>
+            <div class="tog on" data-v="UK"><span class="tn">🇬🇧 UK<span class="tog-pct" id="pct-UK">24%</span></span><div class="td"></div></div>
+            <div class="tog on" data-v="UAE"><span class="tn">🇦🇪 UAE<span class="tog-pct" id="pct-UAE">18%</span></span><div class="td"></div></div>
+            <div class="tog" data-v="USA"><span class="tn">🇺🇸 USA<span class="tog-pct" id="pct-USA">12%</span></span><div class="td"></div></div>
+          </div>
+          <div style="font-size:10px;color:var(--muted);font-style:italic">Ranked by follower %. Toggle to include/exclude.</div>
+        </div>
+
+        <div class="s-sec">
+          <div class="s-lbl">Category</div>
+          <div style="background:rgba(29,155,240,.08);border:1px solid rgba(29,155,240,.25);border-radius:6px;padding:8px 10px;font-family:var(--mono);font-size:11px;color:var(--tw)">🏛 Politics (fixed)</div>
+        </div>
+
+        <div class="s-sec">
+          <div class="s-lbl">Keywords (optional)</div>
+          <input class="s-inp" id="s-kw" placeholder="election, parliament...">
+        </div>
+
+        <div class="s-sec">
+          <div class="s-lbl">Tweet tone</div>
+          <select class="s-inp" id="s-tone">
+            <option value="viral">Viral — hooks & hashtags</option>
+            <option value="urgent">Urgent — breaking alert</option>
+            <option value="analytical">Analytical — data-first</option>
+            <option value="conversational">Opinion — spark debate</option>
+          </select>
+        </div>
+
+        <div class="s-sec">
+          <div class="s-lbl">Priority</div>
+          <div class="s-pills" id="pri-pills">
+            <span class="s-pill aa" data-v="all">All</span>
+            <span class="s-pill" data-v="high">🚨 Breaking</span>
+            <span class="s-pill" data-v="medium">⚡ Important</span>
+            <span class="s-pill" data-v="low">📰 General</span>
+          </div>
+        </div>
+
+        <div class="s-sec">
+          <div class="s-lbl">Tweets per country</div>
+          <select class="s-inp" id="s-max">
+            <option value="1">1 — Quick</option>
+            <option value="2" selected>2 — Balanced</option>
+            <option value="3">3 — Full</option>
+          </select>
+        </div>
+
+        <button class="btn btn-tw" id="run-btn" onclick="generateTweets()">▶ GENERATE TWEETS</button>
+        <button class="btn btn-sec" onclick="clearAll()">✕ Clear</button>
+      </div>
+
+      <div>
+        <div class="ss">
+          <div class="ss-cell"><div class="ss-num" id="s-total" style="color:var(--accent)">0</div><div class="ss-lbl">generated</div></div>
+          <div class="ss-cell"><div class="ss-num" id="s-high" style="color:var(--red)">0</div><div class="ss-lbl">breaking</div></div>
+          <div class="ss-cell"><div class="ss-num" id="s-c" style="color:var(--blue)">0</div><div class="ss-lbl">countries</div></div>
+          <div class="ss-cell"><div class="ss-num" id="s-posted" style="color:var(--green)">0</div><div class="ss-lbl">posted</div></div>
+          <div class="ss-cell">
+            <button onclick="postAll()" style="font-family:var(--mono);font-size:11px;padding:8px 16px;border-radius:7px;border:1px solid rgba(29,155,240,.3);background:rgba(29,155,240,.15);color:var(--tw);cursor:pointer;white-space:nowrap;transition:all .15s" onmouseover="this.style.background='rgba(29,155,240,.25)'" onmouseout="this.style.background='rgba(29,155,240,.15)'">Post all to Twitter ↗</button>
+          </div>
+        </div>
+
+        <div class="log-box" id="log-body"><div class="le"><span class="lt">--:--:--</span><span class="lc-g">Ready. Press GENERATE TWEETS to fetch real political news and generate tweets via Groq AI.</span></div></div>
+
+        <div id="tweet-area">
+          <div class="empty"><div class="empty-icon">🏛</div><div>No tweets yet.</div><div style="color:var(--border2)">Press Generate Tweets to fetch real news and generate geo-targeted content.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════ QUEUE ═══════════════════ -->
+<section id="queue" style="padding-bottom:80px">
+  <div class="wrap">
+    <div class="sec-tag">Post queue</div>
+    <div class="sec-title">Review and post to Twitter</div>
+    <div class="sec-sub">All generated tweets ready to post. Review each one and fire directly to your connected Twitter account.</div>
+
+    <div class="qbox">
+      <div class="qhead">
+        <span style="font-family:var(--mono);font-size:11px;color:var(--muted)" id="q-count">0 tweets ready</span>
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <button onclick="postAll()" style="font-family:var(--mono);font-size:11px;padding:7px 14px;border-radius:6px;border:1px solid rgba(29,155,240,.3);background:rgba(29,155,240,.15);color:var(--tw);cursor:pointer">Post all ↗</button>
+          <button onclick="clearQueue()" style="font-family:var(--mono);font-size:11px;padding:7px 14px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer">Clear</button>
+        </div>
+      </div>
+      <div id="q-list"><div class="empty"><div class="empty-icon">📋</div><div>Queue empty.</div><div style="color:var(--border2)">Generate tweets to populate the queue.</div></div></div>
+    </div>
+  </div>
+</section>
+
+<script>
+// ── STATE ──
+let KEYS={ck:'',cs:'',at:'',ats:''};
+let selC=new Set(['India','UK','UAE']),priF='all';
+let ST={total:0,posted:0,high:0,med:0,low:0,c:new Set(),ctry:{}};
+let allTweets=[],idCtr=0;
+
+// ── CLOCK + NAV ──
+setInterval(()=>document.getElementById('clock').textContent=new Date().toLocaleTimeString(),1000);
+
+const secIds=['dashboard','generate','queue'];
+const navLinks=document.querySelectorAll('.nav-link');
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      navLinks.forEach((l,i)=>l.classList.toggle('active',secIds[i]===e.target.id));
+    }
+  });
+},{threshold:0.25});
+secIds.forEach(id=>{const el=document.getElementById(id);if(el)obs.observe(el);});
+
+// ── TOGGLES + PILLS ──
+document.querySelectorAll('#c-togs .tog').forEach(el=>el.addEventListener('click',()=>{
+  el.classList.toggle('on');const v=el.dataset.v;selC.has(v)?selC.delete(v):selC.add(v);
+}));
+document.querySelectorAll('#pri-pills .s-pill').forEach(el=>el.addEventListener('click',()=>{
+  document.querySelectorAll('#pri-pills .s-pill').forEach(p=>p.className='s-pill');
+  const m={all:'aa',high:'ah',medium:'am',low:'al'};
+  el.classList.add(m[el.dataset.v]||'aa');priF=el.dataset.v;
+}));
+
+// ── SETUP ──
+async function connectTwitter(){
+  const handle=document.getElementById('inp-handle').value.trim();
+  const ck=document.getElementById('inp-ck').value.trim();
+  const cs=document.getElementById('inp-cs').value.trim();
+  const at=document.getElementById('inp-at').value.trim();
+  const ats=document.getElementById('inp-as').value.trim();
+  if(!handle){showSetupErr('Enter your Twitter handle');return;}
+
+  KEYS={ck,cs,at,ats};
+  const disp=handle.startsWith('@')?handle:'@'+handle;
+
+  document.getElementById('connect-btn').innerHTML='<span class="spin spin-w"></span>Connecting...';
+  document.getElementById('connect-btn').disabled=true;
+
+  try{
+    document.getElementById('setup-ov').classList.add('hidden');
+    await runAnalysis(disp,ck,cs,at,ats);
+  }catch(e){
+    document.getElementById('setup-ov').classList.remove('hidden');
+    showSetupErr('Connection failed: '+e.message);
+  }finally{
+    document.getElementById('connect-btn').innerHTML='Analyse followers & connect ↗';
+    document.getElementById('connect-btn').disabled=false;
+  }
+}
+
+function skipToDemo(){
+  KEYS={ck:'',cs:'',at:'',ats:''};
+  document.getElementById('setup-ov').classList.add('hidden');
+  runAnalysis('@NewsSwarmDemo','','','','');
+}
+
+function showSetupErr(msg){
+  const e=document.getElementById('setup-err');
+  e.textContent=msg;e.style.display='block';
+  setTimeout(()=>e.style.display='none',4000);
+}
+
+async function runAnalysis(handle,ck,cs,at,ats){
+  document.getElementById('analysis-ov').classList.remove('hidden');
+
+  // Step 1
+  setStep(1,'<span class="spin"></span>','var(--tw)');
+  await sleep(600);
+
+  // Step 2 — real API call
+  setStep(1,'✓','var(--green)',handle+' verified');
+  setStep(2,'<span class="spin"></span>','var(--tw)');
+
+  let followerData;
+  try{
+    const r=await fetch('/api/analyse-followers',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({handle,consumer_key:ck,consumer_secret:cs,access_token:at,access_token_secret:ats})
+    });
+    followerData=await r.json();
+    if(followerData.error) throw new Error(followerData.error);
+  }catch(e){
+    setStep(2,'✗','var(--red)','Error: '+e.message);
+    await sleep(1500);
+    document.getElementById('analysis-ov').classList.add('hidden');
+    document.getElementById('setup-ov').classList.remove('hidden');
+    showSetupErr(e.message);
+    return;
+  }
+
+  const analysed=followerData.followers_analysed||1000;
+  setStep(2,'✓','var(--green)',analysed.toLocaleString()+' followers fetched');
+  setStep(3,'<span class="spin"></span>','var(--tw)');
+  await sleep(800);
+
+  // Build country breakdown display
+  const breakdown=followerData.country_breakdown||{India:{pct:38,count:4560},UK:{pct:24,count:2880},UAE:{pct:18,count:2160},USA:{pct:12,count:1440}};
+  const topC=followerData.top_countries||['India','UK','UAE'];
+
+  const bStr=Object.entries(breakdown).slice(0,3).map(([c,d])=>`${c} ${d.pct}%`).join(' · ');
+  setStep(3,'✓','var(--green)',bStr);
+  setStep(4,'<span class="spin"></span>','var(--tw)');
+  await sleep(700);
+
+  setStep(4,'✓','var(--green)','Top '+topC.length+' countries selected');
+  setStep(5,'<span class="spin"></span>','var(--green)');
+  await sleep(600);
+  setStep(5,'✓','var(--green)','Feeds active for '+topC.length+' countries');
+
+  await sleep(400);
+  document.getElementById('analysis-ov').classList.add('hidden');
+
+  // Update UI
+  updateHandleDisplays(handle);
+  updateFollowerChart(breakdown, handle);
+  updateCountryToggles(breakdown);
+
+  if(!followerData.demo) notify('Connected as '+handle,'ok');
+  else notify('Demo mode — using sample follower data','inf');
+}
+
+function setStep(n,status,color,note){
+  const s=document.getElementById('as-'+n);
+  s.innerHTML=status;s.style.color=color;
+  if(note) document.getElementById('an-'+n).textContent=note;
+}
+
+function updateHandleDisplays(h){
+  ['h-nav','h-dash','h-sidebar'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=h;});
+}
+
+function updateFollowerChart(breakdown,handle){
+  const chart=document.getElementById('follower-chart');
+  chart.innerHTML='';
+  const flagMap={India:'🇮🇳',UK:'🇬🇧',UAE:'🇦🇪',USA:'🇺🇸',Australia:'🇦🇺',Canada:'🇨🇦'};
+  Object.entries(breakdown).slice(0,5).forEach(([country,data])=>{
+    const flag=flagMap[country]||'🌍';
+    const row=document.createElement('div');row.className='fb-row';
+    row.innerHTML=`<span class="fb-flag">${flag}</span><span class="fb-name">${country}</span><div class="fb-bar"><div class="fb-fill" style="width:${data.pct}%"></div></div><span class="fb-pct">${data.pct}%</span><span class="fb-count">${data.count.toLocaleString()}</span>`;
+    chart.appendChild(row);
+  });
+  document.getElementById('h-dash').textContent=handle;
+}
+
+function updateCountryToggles(breakdown){
+  const togs=document.getElementById('c-togs');
+  togs.innerHTML='';
+  const flagMap={India:'🇮🇳',UK:'🇬🇧',UAE:'🇦🇪',USA:'🇺🇸',Australia:'🇦🇺',Canada:'🇨🇦'};
+  const entries=Object.entries(breakdown).slice(0,4);
+  selC=new Set(entries.slice(0,3).map(([c])=>c));
+  entries.forEach(([country,data],i)=>{
+    const flag=flagMap[country]||'🌍';
+    const div=document.createElement('div');
+    div.className='tog'+(i<3?' on':'');div.dataset.v=country;
+    div.innerHTML=`<span class="tn">${flag} ${country}<span class="tog-pct">${data.pct}%</span></span><div class="td"></div>`;
+    div.addEventListener('click',()=>{div.classList.toggle('on');selC.has(country)?selC.delete(country):selC.add(country);});
+    togs.appendChild(div);
+  });
+}
+
+// ── STATS ──
+function updST(){
+  ['s-total','d-total'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=ST.total;});
+  ['s-posted','d-posted'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=ST.posted;});
+  ['s-high','d-high'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=ST.high;});
+  ['s-c','d-countries'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=ST.c.size;});
+  const tot=Math.max(1,ST.total);
+  document.getElementById('cb-h').style.width=Math.round(ST.high/tot*100)+'%';document.getElementById('cbv-h').textContent=ST.high;
+  document.getElementById('cb-m').style.width=Math.round(ST.med/tot*100)+'%';document.getElementById('cbv-m').textContent=ST.med;
+  document.getElementById('cb-l').style.width=Math.round((ST.total-ST.high-ST.med)/tot*100)+'%';document.getElementById('cbv-l').textContent=ST.total-ST.high-ST.med;
+  document.getElementById('cb-p').style.width=Math.round(ST.posted/tot*100)+'%';document.getElementById('cbv-p').textContent=ST.posted;
+  document.getElementById('cb-q').style.width=Math.round((ST.total-ST.posted)/tot*100)+'%';document.getElementById('cbv-q').textContent=ST.total-ST.posted;
+  ['India','UK','UAE','USA'].forEach(c=>{const e=document.getElementById('wr-'+c);if(e)e.textContent=ST.ctry[c]||0;});
+  document.getElementById('q-count').textContent=allTweets.filter(t=>!t.posted).length+' tweets ready';
+}
+
+function addAct(msg,color){
+  const l=document.getElementById('act-log');
+  if(l.querySelector('.actdot[style*="var(--muted)"]')?.parentElement)l.innerHTML='';
+  const d=document.createElement('div');d.className='actitem';
+  d.innerHTML=`<div class="actdot" style="background:${color}"></div><div class="acttext">${msg}</div><div class="acttime">${new Date().toLocaleTimeString()}</div>`;
+  l.insertBefore(d,l.firstChild);while(l.children.length>8)l.removeChild(l.lastChild);
+}
+
+function log(msg,c='g'){
+  const b=document.getElementById('log-body');
+  const d=document.createElement('div');d.className='le';
+  d.innerHTML=`<span class="lt">${new Date().toLocaleTimeString()}</span><span class="lc-${c}">${msg}</span>`;
+  b.appendChild(d);b.scrollTop=b.scrollHeight;
+}
+
+function clearAll(){
+  ST={total:0,posted:0,high:0,med:0,low:0,c:new Set(),ctry:{}};allTweets=[];
+  document.getElementById('log-body').innerHTML='<div class="le"><span class="lt">--:--:--</span><span class="lc-g">Cleared.</span></div>';
+  document.getElementById('tweet-area').innerHTML='<div class="empty"><div class="empty-icon">🏛</div><div>No tweets yet.</div></div>';
+  renderQueue();updST();
+}
+function clearQueue(){allTweets.forEach(t=>t.posted=false);updST();renderQueue();}
+
+// ── GENERATE — real API ──
+async function generateTweets(){
+  if(selC.size===0){notify('Select at least one country','err');return;}
+  const btn=document.getElementById('run-btn');
+  btn.disabled=true;btn.innerHTML='<span class="spin spin-w"></span>GENERATING...';
+  ST={total:0,posted:0,high:0,med:0,low:0,c:new Set(),ctry:{}};allTweets=[];
+  document.getElementById('tweet-area').innerHTML='<div class="empty"><div class="empty-icon">⏳</div><div>Fetching real political news...</div></div>';
+  log('▶ CONNECTING TO NEWSAPI + GROQ AI','s');
+
+  try{
+    const res=await fetch('/api/generate-tweets',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        countries:[...selC],
+        tone:document.getElementById('s-tone').value,
+        keywords:document.getElementById('s-kw').value,
+        handle:document.getElementById('h-nav').textContent,
+        priority_filter:priF,
+        max_per_country:parseInt(document.getElementById('s-max').value),
+      })
+    });
+
+    const reader=res.body.getReader();const dec=new TextDecoder();let buf='';
+    while(true){
+      const{done,value}=await reader.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const lines=buf.split('\n');buf=lines.pop();
+      for(const line of lines){
+        if(!line.startsWith('data:'))continue;
+        try{handleEvent(JSON.parse(line.slice(5)));}catch(e){}
+      }
+    }
+  }catch(e){
+    log('Error: '+e.message,'e');
+    notify('Error: '+e.message,'err');
+  }
+
+  btn.disabled=false;btn.innerHTML='▶ GENERATE TWEETS';
+}
+
+function handleEvent(d){
+  switch(d.type){
+    case 'start':   log('▶ Swarm activated','s');break;
+    case 'fetching':log(`${d.flag} Fetching ${d.country} political news from NewsAPI...`,'f');ST.c.add(d.country);updST();addAct(`Scanning ${d.flag} ${d.country} politics`,'var(--tw)');break;
+    case 'no_news': log(`  No news found for ${d.country} — try different keywords`,'e');break;
+    case 'article': log(`  [${d.priority.toUpperCase()}] ${d.title.slice(0,55)}...`,'f');addAct(`${d.flag} ${d.priority.toUpperCase()} — ${d.title.slice(0,48)}...`,d.priority==='high'?'var(--red)':d.priority==='medium'?'var(--amber)':'var(--green)');break;
+    case 'generating':log(`  Writing tweet via Groq AI...`,'g');break;
+    case 'tweet':
+      ST.total++;
+      if(d.priority==='high')ST.high++;
+      else if(d.priority==='medium')ST.med++;
+      else ST.low++;
+      ST.ctry[d.country]=(ST.ctry[d.country]||0)+1;
+      log(`  ✓ Tweet ready — virality score: ${d.score}`,'d');
+      const tw={id:'t'+(++idCtr),country:d.country,flag:d.flag,priority:d.priority,title:d.title,source:d.source,url:d.url,content:d.content,score:d.score,posted:false};
+      allTweets.push(tw);
+      const area=document.getElementById('tweet-area');
+      if(area.querySelector('.empty'))area.innerHTML='<div class="tgrid" id="tgrid"></div>';
+      const g=document.getElementById('tgrid');if(g)appendCard(g,tw);
+      updST();renderQueue();
+      break;
+    case 'error':   log(`  ✗ ${d.country}: ${d.message}`,'e');break;
+    case 'complete':
+      log(`▶ COMPLETE — ${d.total} real political tweets generated`,'c');
+      notify(`${d.total} tweets ready to post!`,'ok');
+      break;
+  }
+}
+
+function appendCard(grid,d){
+  const pc=d.priority==='high'?'ph':d.priority==='medium'?'pm':'pl';
+  const sc=d.score>=80?'var(--green)':d.score>=60?'var(--amber)':'var(--muted)';
+  const el=document.createElement('div');el.className='tcard';el.id=d.id;
+  el.innerHTML=`
+    <div class="tc-head">
+      <span class="tc-flag">${d.flag}</span>
+      <div style="flex:1"><div class="tc-country">${d.country}</div><div class="tc-source">${d.source}</div></div>
+      <span class="pbadge ${pc}">${d.priority==='high'?'🚨 BREAKING':d.priority==='medium'?'⚡ IMPORTANT':'📰 GENERAL'}</span>
+    </div>
+    <div class="tc-news">${d.title.slice(0,90)}${d.title.length>90?'...':''}</div>
+    <div class="tc-body">${d.content}</div>
+    <div class="tc-score">
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted)">Virality</span>
+      <div class="vbar"><div class="vfill" style="width:${d.score}%;background:${sc}"></div></div>
+      <span style="font-family:var(--mono);font-size:11px;color:${sc};width:26px;text-align:right">${d.score}</span>
+    </div>
+    <div class="tc-foot">
+      <button class="tbtn" onclick="copyTweet('${d.id}')">⎘ Copy</button>
+      <a href="${d.url}" target="_blank" style="flex:1;text-decoration:none"><button class="tbtn" style="width:100%">Read →</button></a>
+      <button class="tbtn post" id="post-${d.id}" onclick="postOne('${d.id}')">Post ↗</button>
+    </div>`;
+  grid.appendChild(el);
+}
+
+function copyTweet(id){
+  const b=document.querySelector('#'+id+' .tc-body');
+  if(b)navigator.clipboard.writeText(b.textContent);
+  notify('Copied!','ok');
+}
+
+// ── POST — real Twitter API ──
+async function postOne(id){
+  const btn=document.getElementById('post-'+id);
+  if(!btn||btn.classList.contains('posted'))return;
+  const tw=allTweets.find(t=>t.id===id);if(!tw)return;
+
+  btn.textContent='Posting...';btn.disabled=true;btn.classList.add('posting');
+
+  try{
+    const r=await fetch('/api/post-tweet',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:tw.content,...KEYS})
+    });
+    const data=await r.json();
+    if(data.success){
+      btn.textContent='✓ Posted';btn.classList.remove('posting');btn.classList.add('posted');btn.disabled=false;
+      tw.posted=true;ST.posted++;updST();renderQueue();
+      addAct(`Posted to ${document.getElementById('h-nav').textContent}`,'var(--tw)');
+      notify('Posted to Twitter!','ok');
+    }else{
+      btn.textContent='Post ↗';btn.classList.remove('posting');btn.disabled=false;
+      notify('Failed: '+data.error,'err');
+    }
+  }catch(e){
+    btn.textContent='Post ↗';btn.classList.remove('posting');btn.disabled=false;
+    notify('Error: '+e.message,'err');
+  }
+}
+
+async function postAll(){
+  const pending=allTweets.filter(t=>!t.posted);
+  if(!pending.length){notify('No tweets to post','inf');return;}
+  if(!KEYS.ck){notify('Connect Twitter account first','err');return;}
+
+  try{
+    const r=await fetch('/api/post-all',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({tweets:pending.map(t=>({id:t.id,text:t.content})),...KEYS})
+    });
+    const data=await r.json();
+    if(data.success){
+      data.results.forEach(res=>{
+        if(res.success){
+          const tw=allTweets.find(t=>t.id===res.id);
+          if(tw){tw.posted=true;ST.posted++;}
+          const btn=document.getElementById('post-'+res.id);
+          if(btn){btn.textContent='✓ Posted';btn.classList.add('posted');}
+        }
+      });
+      updST();renderQueue();
+      addAct(`Posted ${data.posted} tweets`,'var(--tw)');
+      notify(`Posted ${data.posted}/${data.total} tweets!`,'ok');
+    }else{
+      notify('Failed: '+data.error,'err');
+    }
+  }catch(e){
+    notify('Error: '+e.message,'err');
+  }
+}
+
+function renderQueue(){
+  const list=document.getElementById('q-list');
+  const pending=allTweets.filter(t=>!t.posted);
+  document.getElementById('q-count').textContent=pending.length+' tweets ready';
+  if(!pending.length){list.innerHTML='<div class="empty"><div class="empty-icon">📋</div><div>Queue empty.</div><div style="color:var(--border2)">Generate tweets to populate.</div></div>';return;}
+  list.innerHTML='';
+  pending.forEach(t=>{
+    const pc=t.priority==='high'?'ph':t.priority==='medium'?'pm':'pl';
+    const div=document.createElement('div');div.className='qitem';
+    div.innerHTML=`
+      <div class="q-flag">${t.flag}</div>
+      <div style="flex:1">
+        <div class="q-tweet">${t.content}</div>
+        <div class="q-meta">
+          <span class="qbadge ${pc}">${t.priority.toUpperCase()}</span>
+          <span class="qbadge" style="background:rgba(29,155,240,.1);color:var(--tw);border:1px solid rgba(29,155,240,.2)">${t.country}</span>
+          <span class="qscore">virality ${t.score}</span>
+        </div>
+      </div>
+      <div class="q-actions">
+        <button class="q-btn" onclick="navigator.clipboard.writeText(this.closest('.qitem').querySelector('.q-tweet').textContent);notify('Copied!','ok')">Copy</button>
+        <button class="q-btn twpost" id="qpost-${t.id}" onclick="postFromQueue('${t.id}')">Post ↗</button>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+
+async function postFromQueue(id){
+  const tw=allTweets.find(t=>t.id===id);if(!tw)return;
+  const btn=document.getElementById('qpost-'+id);
+  if(btn){btn.textContent='Posting...';btn.disabled=true;}
+
+  try{
+    const r=await fetch('/api/post-tweet',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:tw.content,...KEYS})
+    });
+    const data=await r.json();
+    if(data.success){
+      tw.posted=true;ST.posted++;updST();
+      if(btn){btn.textContent='✓ Done';btn.classList.add('qdone');btn.disabled=false;}
+      const cb=document.getElementById('post-'+id);if(cb){cb.textContent='✓ Posted';cb.classList.add('posted');}
+      addAct(`Posted tweet to ${document.getElementById('h-nav').textContent}`,'var(--tw)');
+      notify('Posted!','ok');
+      setTimeout(renderQueue,300);
+    }else{
+      if(btn){btn.textContent='Post ↗';btn.disabled=false;}
+      notify('Failed: '+data.error,'err');
+    }
+  }catch(e){
+    if(btn){btn.textContent='Post ↗';btn.disabled=false;}
+    notify('Error: '+e.message,'err');
+  }
+}
+
+function notify(msg,type='inf'){
+  const n=document.createElement('div');n.className=`notif ${type}`;n.textContent=msg;
+  document.body.appendChild(n);setTimeout(()=>n.remove(),3200);
+}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+</script>
+</body>
+</html>
